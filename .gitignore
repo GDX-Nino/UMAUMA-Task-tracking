@@ -1,0 +1,10 @@
+# Internal handover data — never commit
+*.xlsx
+*.xls
+app/seed.json
+*.pdf
+
+# OS / editor
+.DS_Store
+__pycache__/
+*.pyc
