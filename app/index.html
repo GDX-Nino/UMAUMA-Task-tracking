@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UMAUMA Handover Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm operations desk — exact, quiet, the numbers lead.
+   IDEA: a handover ledger: every responsibility moves Draft → Review → signed off.
+   PICTURE: the mint field holding the two progress numbers beside the burn-down to Jan 31.
+   COLOUR and TYPE: black and white plus one mint field; status hues only on data marks. Space Grotesk + Inter.
+   LAYOUT: sticky bar with tabs; overview = mint/white split, then alert row, then paired panels. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f1f1f1);--ink2:light-dark(#5e5e5e,#a6a6a6);--line:light-dark(#e3e3e3,#2a2a2a);
+--soft:light-dark(#f4f4f3,#181818);--field:light-dark(#b8f5d0,#121a15);--fieldInk:light-dark(#0b0b0b,#b8f5d0);--track:light-dark(#ffffff99,#ffffff14);
+--done:light-dark(#0a8f1f,#0aac23);--active:light-dark(#257de0,#338ced);--todo:light-dark(#c9c9c9,#4b4b4b);--late:light-dark(#dc3c3d,#eb6263);
+--blocked:light-dark(#e0a100,#d28e05);--hold:light-dark(#efefef,#262626);--holdLine:light-dark(#bdbdbd,#555);--focus:light-dark(#111,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,"Hiragino Sans",sans-serif}
+h2{font-size:19px;margin:0 0 12px;line-height:1.2}h3{font-size:15px;margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ink);background:transparent;border-radius:8px;padding:8px 14px;min-height:40px}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;font-size:15px}
+textarea{min-height:76px;resize:vertical;width:100%}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(3vw,14px)}
+.brand{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}.brand small{font:500 13px Inter;color:var(--ink2);margin-left:6px}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav a{padding:8px 12px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:500}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.tools{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sync{font-size:13px;color:var(--ink2);white-space:nowrap}
+.menu{position:relative}.menu>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px;display:none;min-width:230px;box-shadow:0 10px 30px #0002}
+.menu.open>div{display:block}.menu>div button{display:block;width:100%;text-align:left;border:0;padding:10px 12px}
+.menu>div button:hover{background:var(--soft)}.menu small{display:block;color:var(--ink2);font-size:13px}
+main{max-width:1320px;margin:0 auto;padding:0 max(3vw,14px) 60px}
+.view{display:none}.view.on{display:block}
+.notice{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);margin:18px 0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.field{background:var(--field);color:var(--fieldInk);padding:clamp(18px,3vw,34px);display:grid;gap:22px;align-content:start}
+.big{font:700 clamp(40px,6vw,64px)/1 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+.big small{font-size:.4em;font-weight:500;margin-left:6px}
+.kl{font-weight:600;margin-bottom:6px}.ks{font-size:13px;opacity:.8;margin-top:6px}
+.meter{height:12px;border-radius:6px;background:var(--track);overflow:hidden;display:flex;gap:2px}
+.meter i{display:block;height:100%}
+.chartside{padding:clamp(16px,2.4vw,28px)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2);margin:6px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.sw.dash{height:2px;border-top:2px dashed var(--ink2);border-radius:0;width:16px}.sw.solid{height:2px;background:var(--ink);width:16px;border-radius:0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:left;min-height:0;display:block;width:100%}
+.tile .num{font-size:32px;font-weight:700;line-height:1.1}.tile .lbl{font-size:13px;color:var(--ink2)}
+.tile .ic{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+.panel{border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel p.sub{margin:-6px 0 12px;color:var(--ink2);font-size:13px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;align-items:center;gap:10px;padding:6px 0}
+.row .lab{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .val{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink2);white-space:nowrap}
+.bar{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.bar i{display:block;height:100%}
+.b-done{background:var(--done)}.b-active{background:var(--active)}.b-todo{background:var(--todo)}.b-late{background:var(--late)}.b-blocked{background:var(--blocked)}
+.b-hold{background:repeating-linear-gradient(45deg,var(--hold) 0 4px,var(--holdLine) 4px 5px)}.b-ink{background:var(--ink)}
+.ms{list-style:none;margin:0;padding:0}.ms li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.ms li:first-child{border-top:0}.ms .p{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.ms li.past{color:var(--ink2)}
+.ms li.now{background:var(--field);color:var(--fieldInk);border-radius:8px;padding:8px 10px;margin:2px -10px}
+.ms .f{font-weight:600}
+.feed{list-style:none;margin:0;padding:0}.feed li{padding:9px 0;border-top:1px solid var(--line);font-size:14px}.feed li:first-child{border-top:0}
+.feed .m{color:var(--ink2);font-size:13px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 12px}
+.filters input[type=search]{flex:1 1 220px}
+.count{color:var(--ink2);font-size:13px;margin-left:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--ink2);font-size:13px;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap;position:sticky;top:0;background:var(--bg)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td select{min-height:34px;padding:4px 6px;font-size:13px}
+.id{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.sm{font-size:12px;color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.cm{display:inline-flex;align-items:center;gap:3px;color:var(--ink2);font-size:12px}
+.stg{display:grid;gap:3px;min-width:44px}.stg b{font-weight:500;font-size:12px;font-variant-numeric:tabular-nums}.stg .bar{height:5px}
+.drawer{position:fixed;inset:0;z-index:40;display:none}.drawer.open{display:block}
+.drawer .scrim{position:absolute;inset:0;background:#0006}
+.drawer aside{position:absolute;right:0;top:0;bottom:0;width:min(560px,100%);background:var(--bg);border-left:1px solid var(--line);overflow:auto;padding:20px 22px 40px}
+.drawer h2{font-size:22px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form label{display:grid;gap:4px;font-size:13px;color:var(--ink2);font-weight:500}
+.form label.w{grid-column:1/-1}.form input,.form select,.form textarea{width:100%;color:var(--ink)}
+.acts{display:flex;gap:8px;margin:14px 0 4px;flex-wrap:wrap;align-items:center}
+.linked{margin:16px 0}.linked li{font-size:14px;padding:4px 0}
+.thread{list-style:none;padding:0;margin:8px 0 12px}.thread li{border-top:1px solid var(--line);padding:10px 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.thread .m{color:var(--ink2);font-size:12px;white-space:normal}.thread li.chg{color:var(--ink2);font-size:13px}
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:13px;max-width:280px;display:none;white-space:pre-line}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:70;display:none;font-size:14px}
+.empty{color:var(--ink2);padding:18px 0}
+#rep{position:fixed;left:-12000px;top:0;width:794px;background:#fff;color:#111;color-scheme:light;font:12px/1.45 Inter,"Hiragino Sans","Noto Sans JP",sans-serif}
+#rep .blk{padding:10px 34px}#rep h1{font:700 24px "Space Grotesk",sans-serif;margin:0}#rep h2{font-size:15px;margin:0 0 6px}
+#rep table{font-size:11px}#rep th{background:#fff;border-bottom:1px solid #111;color:#555;font-size:10.5px;padding:4px 6px}#rep td{padding:4px 6px;border-bottom:1px solid #e3e3e3}
+#rep .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#rep .kp div{border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px}
+#rep .kp b{display:block;font:700 22px "Space Grotesk",sans-serif}#rep .mint{background:#b8f5d0;border-radius:10px;padding:14px 16px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tools{margin-left:0}.form{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:6.5em minmax(0,1fr) 4.5em}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2);font-size:12px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.meter i,.bar i{transition:width .4s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">UMAUMA handover<small id="asof"></small></div>
+  <nav id="nav">
+    <a href="#overview">Overview</a><a href="#tasks">Tasks</a><a href="#handover">Handover</a><a href="#decisions">Decisions</a>
+  </nav>
+  <div class="tools">
+    <span class="sync" id="sync">Connecting…</span>
+    <button id="installBtn" hidden>Install app</button>
+    <div class="menu" id="expMenu"><button id="expBtn" aria-haspopup="true" aria-expanded="false">Export</button>
+      <div role="menu">
+        <button data-exp="pdf">Status report (PDF)<small>One-page summary for Boku / Horata</small></button>
+        <button data-exp="xlsx">Data (Excel)<small>Flat sheets: tasks, handover, decisions, comments</small></button>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="banner"></div>
+  <section class="view" id="v-overview">
+    <div class="hero">
+      <div class="field">
+        <div>
+          <div class="kl">Committed tasks done</div>
+          <div class="big num" id="kTasks">–</div>
+          <div class="meter" id="mTasks" style="margin-top:12px"></div>
+          <div class="ks" id="sTasks"></div>
+        </div>
+        <div>
+          <div class="kl">Responsibilities signed off</div>
+          <div class="big num" id="kAcc">–</div>
+          <div class="meter" id="mAcc" style="margin-top:12px"></div>
+          <div class="ks" id="sAcc"></div>
+        </div>
+      </div>
+      <div class="chartside">
+        <h2>Open tasks until the Jan 31 handover</h2>
+        <div class="legend"><span><i class="sw dash"></i>Plan (by due date)</span><span><i class="sw solid"></i>Actual</span></div>
+        <div class="fig" id="burn"><svg></svg></div>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Handover pipeline</h2><p class="sub">Linked task steps done, per stage, across all 59 responsibilities</p><div id="pipe"></div></div>
+      <div class="panel"><h2>Workload by person</h2><p class="sub">Tasks by state. Hover a bar for counts</p>
+        <div class="legend" id="bLegend"></div><div id="people"></div></div>
+    </div>
+    <div class="panel" style="margin-bottom:18px"><h2>Monthly capacity</h2><p class="sub">Hours per person and month. Bar = baseline confirmed + new committed (NEW- rows, live) against the safe allocation line; hatched = conditional</p>
+      <div class="legend"><span><i class="sw b-ink"></i>Baseline confirmed</span><span><i class="sw b-active"></i>New committed</span><span><i class="sw b-hold"></i>Conditional</span><span><i class="sw" style="width:2px;height:14px;background:var(--late);border-radius:0"></i>Safe allocation</span></div>
+      <div class="scroll"><table class="stack" id="capT"><thead><tr><th>PIC</th><th>Month</th><th class="n">Gross h</th><th class="n">Safe h</th><th class="n">Baseline h</th><th class="n">Conditional h</th><th class="n">New h</th><th class="n">Actual h</th><th class="n">Headroom</th><th style="min-width:180px">Load vs safe</th></tr></thead><tbody id="cap"></tbody></table></div>
+      <p class="sub" id="capN" style="margin:10px 0 0"></p></div>
+    <div class="grid2" style="align-items:start">
+      <div><div class="panel"><h2>Sign-off by category</h2><p class="sub">Acceptance status of the 59 responsibilities</p>
+        <div class="legend"><span><i class="sw b-done"></i>Accepted</span><span><i class="sw b-todo"></i>Not signed off</span><span><i class="sw b-blocked"></i>Decision required</span><span><i class="sw b-hold"></i>Closed / historical</span></div>
+        <div id="cats"></div></div>
+        <div class="panel" style="margin-top:18px"><h2>Recent activity</h2><ul class="feed" id="feed"></ul></div></div>
+      <div class="panel"><h2>Milestones</h2><ul class="ms" id="ms"></ul></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-tasks">
+    <div class="filters">
+      <input type="search" id="fQ" placeholder="Search tasks, IDs, next actions" aria-label="Search tasks">
+      <select id="fPic" aria-label="PIC"></select><select id="fFocus" aria-label="Focus"></select>
+      <select id="fStatus" aria-label="Status"></select><select id="fWs" aria-label="Workstream"></select>
+      <select id="fMonth" aria-label="Month"></select>
+      <select id="fSort" aria-label="Sort"><option value="due">Sort: due date</option><option value="pri">Sort: priority</option><option value="id">Sort: ID</option><option value="upd">Sort: recently updated</option></select>
+      <button id="newTask" class="pri">New task</button><span class="count" id="tCount"></span>
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Focus</th><th>ID</th><th>P</th><th>Task</th><th>PIC</th><th class="n">Due</th><th>Status</th><th class="n">Est h</th><th>Notes</th></tr></thead><tbody id="tBody"></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-handover">
+    <div class="filters">
+      <input type="search" id="hQ" placeholder="Search responsibilities" aria-label="Search responsibilities">
+      <select id="hCat" aria-label="Category"></select><select id="hAcc" aria-label="Acceptance"></select><select id="hCls" aria-label="Class"></select>
+      <span class="count" id="hCount"></span>
+    </div>
+    <p class="sm" style="margin:-4px 0 12px"><b>Classes:</b> A full handover (routine work by December) · B handover + temporary support (January support only) · C gradual direction transfer (assess readiness by January) · D historical support only · E management decision needed</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Responsibility</th><th>Class</th><th>Owner</th><th class="n">Target</th><th>Draft</th><th>Lecture</th><th>Practice</th><th>Update</th><th>Review</th><th>Acceptance</th><th>Notes</th></tr></thead><tbody id="hBody"></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-decisions">
+    <div class="filters"><select id="dStatus" aria-label="Status"></select><span class="count" id="dCount"></span></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Decision</th><th>Approver</th><th class="n">Target</th><th>Status</th><th>Outcome</th><th>Notes</th></tr></thead><tbody id="dBody"></tbody></table></div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer"><div class="scrim" data-close></div><aside role="dialog" aria-modal="true" aria-labelledby="dTitle"><div id="dIn"></div></aside></div>
+<div id="tip"></div><div class="toast" id="toast"></div><div id="rep"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PICS=['Pablo','Linlin','Setara','Rintaro','Sarah','Boku','Horata','LA PIC','Accounting','TBD','All team'];
+const TSTAT=['Not started','In progress','Review','Blocked','Done','On Hold','Proposed','Canceled'];
+const TYPES=['Handover','BAU','Issue Resolution','Recurring Operation','Operation','Project','Improvement','AI Tool Pilot','Ad-hoc'];
+const STAGES=['Draft','Lecture','Practice','Update','Review'];
+const ACC=['Not signed off','Accepted','Decision required','Closed / historical'];
+const DSTAT=['Pending','Proposed','Approved','Decided','Deferred','Closed'];
+const FOCI=['Overdue','Today','This week','Ongoing','Later','Blocked','Hold / conditional','Closed'];
+const BK=[['done','Done'],['active','In progress / review'],['todo','Not started'],['late','Overdue'],['blocked','Blocked'],['hold','Proposed / on hold']];
+const FCOL={Overdue:'var(--late)',Today:'var(--blocked)','This week':'var(--active)',Blocked:'var(--blocked)',Ongoing:'var(--ink2)',Later:'var(--todo)','Hold / conditional':'var(--holdLine)',Closed:'var(--done)'};
+const S={tasks:new Map(),master:new Map(),dec:new Map(),comments:[],meta:{},ms:[],got:{},canWrite:null,me:null,names:{},drawer:null};
+let db=null,user=null,downloads=null;
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dOf=s=>new Date(s+'T00:00:00');
+const addD=(s,n)=>{const d=dOf(s);d.setDate(d.getDate()+n);return isoOf(d)};
+let TODAY=isoOf(new Date());
+const weekOf=s=>{const d=dOf(s),wd=(d.getDay()+6)%7;return [addD(s,-wd),addD(s,6-wd)]};
+const md=s=>s?(+s.slice(5,7))+'/'+(+s.slice(8,10)):'';
+const fmtDT=s=>{if(!s)return'';const d=new Date(s);return md(isoOf(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const name=id=>id?(S.names[id]||'Someone'):'Imported';
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+const store=(k,v)=>{try{v===undefined?0:localStorage.setItem('uh-'+k,JSON.stringify(v))}catch(e){}};
+const load=k=>{try{return JSON.parse(localStorage.getItem('uh-'+k))}catch(e){return null}};
+
+function focus(t){const st=t.status;if(st==='Done'||st==='Canceled')return'Closed';if(st==='Blocked')return'Blocked';
+ if(st==='On Hold'||st==='Proposed')return'Hold / conditional';const [,we]=weekOf(TODAY);
+ if(t.due&&t.due<TODAY)return'Overdue';if(t.due===TODAY)return'Today';if(t.due&&t.due<=we)return'This week';if(t.start&&t.start<=TODAY)return'Ongoing';return'Later'}
+function bucket(t){const st=t.status;if(st==='Canceled')return'canceled';if(st==='Done')return'done';if(st==='Proposed'||st==='On Hold')return'hold';
+ if(st==='Blocked')return'blocked';if(t.due&&t.due<TODAY)return'late';if(st==='In progress'||st==='Review')return'active';return'todo'}
+const tasks=()=>[...S.tasks.values()],masters=()=>[...S.master.values()].sort((a,b)=>a.order-b.order),decs=()=>[...S.dec.values()].sort((a,b)=>a.order-b.order);
+function ccount(key){return S.comments.filter(c=>c.on===key&&c.kind==='comment').length}
+const ICON='<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v8H6l-3 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+function cmCell(key){const n=ccount(key);return n?`<span class="cm">${ICON}${n}</span>`:''}
+
+/* ---------- derived numbers ---------- */
+function stats(){
+ const T=tasks(),by={};BK.forEach(([k])=>by[k]=0);let canceled=0;
+ for(const t of T){const b=bucket(t);if(b==='canceled')canceled++;else by[b]++}
+ const committed=T.filter(t=>!['canceled','hold'].includes(bucket(t)));
+ const done=committed.filter(t=>t.status==='Done');
+ const estAll=committed.reduce((a,t)=>a+(+t.est||0),0),estDone=done.reduce((a,t)=>a+(+t.est||0),0);
+ const M=masters(),inScope=M.filter(m=>m.acc!=='Closed / historical'),acc=inScope.filter(m=>m.acc==='Accepted');
+ const [ws,we]=weekOf(TODAY);
+ const dueWeek=T.filter(t=>!['done','canceled','hold'].includes(bucket(t))&&t.due&&t.due>=TODAY&&t.due<=we);
+ const pend=decs().filter(d=>!['Approved','Decided','Closed'].includes(d.status));
+ return {T,by,canceled,committed,done,estAll,estDone,M,inScope,acc,dueWeek,pend,ws,we}
+}
+function stageMap(){const m={};for(const t of tasks()){if(!t.stage||t.status==='Canceled')continue;
+ for(const id of t.mids||[]){const x=(m[id]||={});const s=(x[t.stage]||={d:0,m:0,t:[]});s.m++;if(t.status==='Done')s.d++;s.t.push(t.id)}}return m}
+
+/* ---------- overview ---------- */
+function meter(parts,total){return parts.filter(p=>p[1]>0).map(([cls,v,tip])=>`<i class="${cls}" style="width:${(v/Math.max(total,1)*100).toFixed(2)}%" data-tip="${esc(tip)}"></i>`).join('')}
+function renderOverview(){
+ const st=stats(),{by}=st;const c=st.committed.length,d=st.done.length;
+ $('#kTasks').innerHTML=`${c?Math.round(d/c*100):0}%<small>${d} / ${c}</small>`;
+ $('#mTasks').innerHTML=meter([['b-ink',d,`${d} done`]],c);
+ $('#sTasks').textContent=`${st.estDone.toFixed(1)} of ${st.estAll.toFixed(1)} estimated hours done · ${by.hold} proposed / on hold not counted`;
+ const ni=st.inScope.length,na=st.acc.length;
+ $('#kAcc').innerHTML=`${ni?Math.round(na/ni*100):0}%<small>${na} / ${ni}</small>`;
+ $('#mAcc').innerHTML=meter([['b-ink',na,`${na} accepted`]],ni);
+ const dr=st.inScope.filter(m=>m.acc==='Decision required').length;
+ $('#sAcc').textContent=`${dr} need a management decision · ${st.M.length-ni} closed / historical not counted`;
+ const nextDec=st.pend.filter(x=>x.target).sort((a,b)=>a.target<b.target?-1:1)[0];
+ const tiles=[['Overdue',by.late,'var(--late)','Open tasks past due','focus:Overdue'],['Blocked',by.blocked,'var(--blocked)','Waiting on something','focus:Blocked'],
+  ['Due this week',st.dueWeek.length,'var(--active)',`${md(st.ws)} – ${md(st.we)}`,'focus:This week'],
+  ['Decisions pending',st.pend.length,'var(--ink)',nextDec?`Next: ${nextDec.id} by ${md(nextDec.target)}`:'None scheduled','dec']];
+ $('#tiles').innerHTML=tiles.map(([l,n,col,s,go])=>`<button class="tile" data-go="${go}"><span class="ic"><i class="dot" style="background:${col}"></i>${l}</span><div class="num">${n}</div><div class="lbl">${esc(s)}</div></button>`).join('');
+ // pipeline
+ const sm=stageMap();const tot={};STAGES.forEach(s=>tot[s]={d:0,m:0});
+ for(const id in sm)for(const s of STAGES)if(sm[id][s]){tot[s].d+=sm[id][s].d;tot[s].m+=sm[id][s].m}
+ $('#pipe').innerHTML=STAGES.map(s=>{const {d,m}=tot[s];return `<div class="row"><span class="lab">${s}</span><div class="bar" data-tip="${esc(`${s}: ${d} of ${m} linked steps done`)}">${m?`<i class="b-ink" style="width:${(d/m*100).toFixed(1)}%"></i>`:''}</div><span class="val">${d} / ${m}</span></div>`}).join('')
+  +`<p class="sub" style="margin:10px 0 0">${Object.keys(sm).length} of ${st.M.length} responsibilities have linked stage tasks</p>`;
+ // people
+ $('#bLegend').innerHTML=BK.map(([k,l])=>`<span><i class="sw b-${k}"></i>${l}</span>`).join('');
+ const people=PICS.filter(p=>st.T.some(t=>t.pic===p));
+ $('#people').innerHTML=people.map(p=>{const pt=st.T.filter(t=>t.pic===p&&bucket(t)!=='canceled');const cnt={};BK.forEach(([k])=>cnt[k]=0);pt.forEach(t=>cnt[bucket(t)]++);
+  const n=pt.length,tip=`${p}\n`+BK.map(([k,l])=>`${l}: ${cnt[k]}`).join('\n');
+  return `<div class="row"><span class="lab">${esc(p)}</span><div class="bar" data-tip="${esc(tip)}">${BK.map(([k])=>cnt[k]?`<i class="b-${k}" style="width:${(cnt[k]/n*100).toFixed(2)}%"></i>`:'').join('')}</div><span class="val">${cnt.done} / ${n}${cnt.late?` · <b style="color:var(--late)">${cnt.late} late</b>`:''}</span></div>`}).join('');
+ // categories
+ const cats=[...new Set(st.M.map(m=>m.cat))];const AC=[['Accepted','b-done'],['Not signed off','b-todo'],['Decision required','b-blocked'],['Closed / historical','b-hold']];
+ $('#cats').innerHTML=cats.map(cat=>{const ms=st.M.filter(m=>m.cat===cat);const tip=cat+'\n'+AC.map(([a])=>`${a}: ${ms.filter(m=>m.acc===a).length}`).join('\n');
+  return `<div class="row" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.5em"><span class="lab" title="${esc(cat)}">${esc(cat)}</span><div class="bar" data-tip="${esc(tip)}">${AC.map(([a,cl])=>{const n=ms.filter(m=>m.acc===a).length;return n?`<i class="${cl}" style="width:${(n/ms.length*100).toFixed(2)}%"></i>`:''}).join('')}</div><span class="val">${ms.filter(m=>m.acc==='Accepted').length} / ${ms.length}</span></div>`}).join('');
+ // milestones
+ $('#ms').innerHTML=S.ms.length?S.ms.map(m=>{const r=msRange(m.period);const cls=r?(r[1]<TODAY?'past':(r[0]<=TODAY?'now':'')):'';
+  return `<li class="${cls}"><span class="p">${esc(m.period)}</span><span><span class="f">${esc(m.focus)}</span><br>${esc(m.target.split(' | ')[0])}</span></li>`}).join(''):'<li class="empty">No milestones yet</li>';
+ // feed
+ const fe=[...S.comments].sort((a,b)=>a.at<b.at?1:-1).slice(0,12);
+ $('#feed').innerHTML=fe.length?fe.map(c=>`<li><span class="m">${esc(fmtDT(c.at))} · ${esc(name(c.by))} · <a href="#" data-open="${esc(c.on)}">${esc(label(c.on))}</a></span><br>${c.kind==='comment'?esc(c.text):esc(chgText(c))}</li>`).join(''):'<li class="empty">No comments or changes yet. Open any task to leave a note.</li>';
+ renderCap();drawBurn();
+}
+const MON=m=>['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m.slice(5,7)-1];
+function capRows(){const C=S.meta.capacity;if(!C)return[];return C.rows.map(r=>{
+ const inM=t=>t.pic===r.pic&&(t.due||t.start||'').startsWith(r.month);
+ const nw=tasks().filter(t=>inM(t)&&/^NEW-/i.test(t.id)&&!['Proposed','On Hold','Canceled'].includes(t.status)).reduce((a,t)=>a+(+t.est||0),0);
+ const actT=tasks().filter(t=>inM(t)&&t.act!=null&&t.act!=='');const act=actT.length?actT.reduce((a,t)=>a+(+t.act||0),0):null;
+ const head=r.safe!=null&&r.base!=null&&!r.note?r.safe-r.base-nw:null;return {...r,nw,act,head}})}
+function renderCap(){const R=capRows();const fx=v=>v==null?'—':(Math.round(v*100)/100).toString();
+ $('#capN').textContent=(S.meta.capacity?.notes||[]).join(' ');if(!R.length){$('#cap').innerHTML='<tr><td colspan="10" class="empty">No capacity plan loaded.</td></tr>';return}
+ const max=Math.max(...R.map(r=>Math.max(r.gross||0,(r.base||0)+r.nw+(r.cond||0))),1);
+ $('#cap').innerHTML=R.map(r=>{const est=r.base!=null;const tip=`${r.pic} · ${MON(r.month)}\nBaseline ${fx(r.base)} h · New ${fx(r.nw)} h · Conditional ${fx(r.cond)} h\nSafe ${fx(r.safe)} h · Gross ${fx(r.gross)} h`;
+  return `<tr><td>${esc(r.pic)}</td><td>${MON(r.month)}</td><td class="n">${fx(r.gross)}</td><td class="n">${fx(r.safe)}</td><td class="n">${fx(r.base)}</td><td class="n">${fx(r.cond)}</td><td class="n">${fx(r.nw)}</td><td class="n">${fx(r.act)}</td>
+  <td class="n"${r.head!=null&&r.head<0?' style="color:var(--late);font-weight:600"':''}>${r.head==null?'—':(r.head>0?'+':'')+fx(r.head)}</td>
+  <td>${est?`<div style="position:relative" data-tip="${esc(tip)}"><div class="bar" style="background:transparent">${[['b-ink',r.base],['b-active',r.nw],['b-hold',r.cond]].filter(x=>x[1]).map(([c,v])=>`<i class="${c}" style="width:${v/max*100}%"></i>`).join('')}</div>${r.safe!=null?`<span style="position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--late);left:${r.safe/max*100}%"></span>`:''}</div>${r.note?`<div class="sm">${esc(r.note)}</div>`:''}`:`<span class="sm">${esc(r.note)}</span>`}</td></tr>`}).join('')}
+function msRange(p){const m=p.match(/(\d{1,2})\/(\d{1,2})\D+(\d{1,2})\/(\d{1,2})/);if(!m)return null;const y=a=>+a>=10?2026:2027;
+ return [`${y(m[1])}-${pad(m[1])}-${pad(m[2])}`,`${y(m[3])}-${pad(m[3])}-${pad(m[4])}`]}
+function label(key){const [col,id]=key.split('/');if(col==='tasks'){const t=S.tasks.get(id);return id+(t?' · '+t.title:'')}
+ if(col==='master'){const m=S.master.get(id);return '#'+id+(m?' · '+m.name:'')}const d=S.dec.get(id);return id+(d?' · '+d.title:'')}
+function chgText(c){return (c.changes||[]).map(x=>{const long=String(x.from??'').length>40||String(x.to??'').length>40;return long?`edited ${x.f}`:`${x.f}: ${x.from||'—'} → ${x.to||'—'}`}).join(' · ')}
+
+/* burn-down */
+function burnData(){
+ const C=tasks().filter(t=>!['canceled','hold'].includes(bucket(t)));if(!C.length)return[];
+ const dues=C.map(t=>t.due).filter(Boolean).sort();const end=[dues.at(-1),'2027-01-31'].sort().at(-1);
+ let [w0]=weekOf(dues[0]);const pts=[];const [,curWe]=weekOf(TODAY);
+ pts.push({x:addD(w0,-1),lab:md(w0),plan:C.length,act:TODAY>=w0?C.length:null});
+ for(let we=addD(w0,6);we<=addD(end,6);we=addD(we,7)){const cut=we>TODAY&&we===curWe?TODAY:we;
+  pts.push({x:we,lab:md(we),plan:C.filter(t=>!t.due||t.due>we).length,act:we<=curWe?C.filter(t=>t.status!=='Done'||(t.doneAt&&t.doneAt>cut)).length:null});
+  if(we>=end)break}
+ return pts}
+function drawBurn(){
+ const box=$('#burn'),svg=box.querySelector('svg'),W=box.clientWidth,H=box.clientHeight;if(!W)return;
+ const pts=burnData();if(!pts.length){svg.innerHTML='';return}
+ const L=34,R=70,T=10,B=26,max=Math.max(...pts.map(p=>p.plan))*1.08,iw=W-L-R,ih=H-T-B;
+ const X=i=>L+i*iw/(pts.length-1),Y=v=>T+ih-v/max*ih;const narrow=W<520;
+ let g='';const step=max>150?50:max>60?20:10;
+ for(let v=0;v<=max;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink2)">${v}</text>`;
+ pts.forEach((p,i)=>{if(!narrow||i%2===0)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--ink2)">${p.lab}</text>`});
+ const ti=pts.findIndex(p=>p.x>=TODAY);if(ti>0){const p0=pts[ti-1],p1=pts[ti];const f=(dOf(TODAY)-dOf(p0.x))/(dOf(p1.x)-dOf(p0.x));const tx=X(ti-1+f);
+  g+=`<line x1="${tx}" x2="${tx}" y1="${T}" y2="${T+ih}" stroke="var(--ink2)" stroke-dasharray="2 3"/><text x="${tx+4}" y="${T+12}" font-size="11" fill="var(--ink2)">Today</text>`}
+ const path=k=>pts.map((p,i)=>p[k]==null?null:`${X(i)},${Y(p[k])}`).filter(Boolean).join(' ');
+ g+=`<polyline points="${path('plan')}" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 4"/>`;
+ g+=`<polyline points="${path('act')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ const la=pts.map((p,i)=>[p,i]).filter(([p])=>p.act!=null).at(-1);const lp=pts.length-1;
+ g+=`<text x="${X(lp)+6}" y="${Y(pts[lp].plan)+4}" font-size="12" fill="var(--ink2)">Plan ${pts[lp].plan}</text>`;
+ if(la){g+=`<circle cx="${X(la[1])}" cy="${Y(la[0].act)}" r="4.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/><text x="${X(la[1])+8}" y="${Y(la[0].act)-8}" font-size="12" font-weight="600" fill="var(--ink)">Actual ${la[0].act}</text>`}
+ g+=`<line id="cx" y1="${T}" y2="${T+ih}" stroke="var(--ink)" stroke-width="1" opacity="0"/><rect id="hit" x="${L}" y="0" width="${iw}" height="${H}" fill="transparent"/>`;
+ svg.innerHTML=g;const hit=svg.querySelector('#hit'),cx=svg.querySelector('#cx'),tip=$('#tip');
+ hit.onpointermove=e=>{const r=svg.getBoundingClientRect();const i=Math.max(0,Math.min(pts.length-1,Math.round((e.clientX-r.left-L)/iw*(pts.length-1))));const p=pts[i];
+  cx.setAttribute('x1',X(i));cx.setAttribute('x2',X(i));cx.setAttribute('opacity',.35);
+  tip.textContent=`Week ending ${md(p.x)}\nPlan: ${p.plan} open${p.act!=null?`\nActual: ${p.act} open`:''}`;showTip(e)};
+ hit.onpointerleave=()=>{cx.setAttribute('opacity',0);tip.style.display='none'};
+}
+const burnRO=new ResizeObserver(()=>drawBurn());burnRO.observe($('#burn'));
+function showTip(e){const t=$('#tip');t.style.display='block';const w=t.offsetWidth;t.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';t.style.top=(e.clientY+14)+'px'}
+document.addEventListener('pointermove',e=>{if(e.target.closest('#hit'))return;const el=e.target.closest('[data-tip]');const t=$('#tip');if(!el){t.style.display='none';return}t.textContent=el.dataset.tip;showTip(e)});
+
+/* ---------- tasks view ---------- */
+function opts(sel,list,all,cur){sel.innerHTML=`<option value="">${all}</option>`+list.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+const F=Object.assign({q:'',pic:'',focus:'',status:'',ws:'',month:'',sort:'due'},load('tf')||{});
+function fillTaskFilters(){const T=tasks();
+ opts($('#fPic'),PICS.filter(p=>T.some(t=>t.pic===p)),'All people',F.pic);opts($('#fFocus'),['Open (not closed)',...FOCI],'Any focus',F.focus);
+ opts($('#fStatus'),TSTAT,'Any status',F.status);opts($('#fWs'),[...new Set(T.map(t=>t.ws).filter(Boolean))].sort(),'All workstreams',F.ws);
+ opts($('#fMonth'),[...new Set(T.map(t=>(t.due||t.start||'').slice(0,7)).filter(Boolean))].sort(),'All months',F.month);
+ $('#fQ').value=F.q;$('#fSort').value=F.sort}
+function renderTasks(){
+ const q=F.q.toLowerCase();const pr={P1:1,P2:2,P3:3};
+ let T=tasks().filter(t=>(!F.pic||t.pic===F.pic)&&(!F.status||t.status===F.status)&&(!F.ws||t.ws===F.ws)&&(!F.month||(t.due||t.start||'').startsWith(F.month))
+  &&(!F.focus||(F.focus==='Open (not closed)'?focus(t)!=='Closed':focus(t)===F.focus))&&(!q||[t.id,t.title,t.next,t.ws,t.crit,t.notes].join(' ').toLowerCase().includes(q)));
+ const so={due:(a,b)=>(a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:a.order-b.order,pri:(a,b)=>(pr[a.pri]||9)-(pr[b.pri]||9)||((a.due||'9')<(b.due||'9')?-1:1),
+  id:(a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}),upd:(a,b)=>(b.updatedAt||'')<(a.updatedAt||'')?-1:1}[F.sort];T.sort(so);
+ $('#tCount').textContent=`${T.length} of ${S.tasks.size} tasks`;
+ const ro=S.canWrite===false?' disabled':'';
+ $('#tBody').innerHTML=T.length?T.map(t=>{const f=focus(t);return `<tr class="click" data-open="tasks/${esc(t.id)}">
+  <td><span class="chip"><i class="dot" style="background:${FCOL[f]}"></i>${f}</span></td><td class="id">${esc(t.id)}</td><td>${esc(t.pri)}</td>
+  <td>${esc(t.title)}<div class="sm">${esc(t.ws)}${t.stage?' · '+esc(t.stage):''}${t.next?' — '+esc(t.next.slice(0,90))+(t.next.length>90?'…':''):''}</div></td>
+  <td>${esc(t.pic)}</td><td class="n">${md(t.due)}</td>
+  <td><select data-set="tasks/${esc(t.id)}" data-f="status" aria-label="Status of ${esc(t.id)}"${ro}>${TSTAT.map(s=>`<option${s===t.status?' selected':''}>${s}</option>`).join('')}</select></td>
+  <td class="n">${t.est??''}</td><td>${cmCell('tasks/'+t.id)}</td></tr>`}).join(''):'<tr><td colspan="9" class="empty">No tasks match these filters.</td></tr>';
+}
+['fQ','fPic','fFocus','fStatus','fWs','fMonth','fSort'].forEach(id=>$('#'+id).addEventListener(id==='fQ'?'input':'change',e=>{
+ const k={fQ:'q',fPic:'pic',fFocus:'focus',fStatus:'status',fWs:'ws',fMonth:'month',fSort:'sort'}[id];F[k]=e.target.value;store('tf',F);renderTasks()}));
+
+/* ---------- handover view ---------- */
+const H={q:'',cat:'',acc:'',cls:''};
+function renderHandover(){
+ const M=masters(),sm=stageMap();
+ opts($('#hCat'),[...new Set(M.map(m=>m.cat))],'All categories',H.cat);opts($('#hAcc'),ACC,'Any acceptance',H.acc);opts($('#hCls'),['A','B','C','D','E'],'Any class',H.cls);
+ const q=H.q.toLowerCase();const L=M.filter(m=>(!H.cat||m.cat===H.cat)&&(!H.acc||m.acc===H.acc)&&(!H.cls||m.cls===H.cls)&&(!q||[m.id,m.name,m.cat,m.owner,m.notes].join(' ').toLowerCase().includes(q)));
+ $('#hCount').textContent=`${L.length} of ${M.length} responsibilities`;const ro=S.canWrite===false?' disabled':'';
+ $('#hBody').innerHTML=L.map(m=>`<tr class="click" data-open="master/${esc(m.id)}"><td class="id">${esc(m.id)}</td><td>${esc(m.name)}<div class="sm">${esc(m.cat)}</div></td>
+  <td>${esc(m.cls)}</td><td>${esc(m.owner)}<div class="sm">${esc(m.loc)}</div></td><td class="n">${md(m.target)}</td>
+  ${STAGES.map(s=>{const x=sm[m.id]?.[s];return `<td>${x?`<div class="stg"><b>${x.d}/${x.m}</b><div class="bar"><i class="b-ink" style="width:${x.d/x.m*100}%"></i></div></div>`:'<span class="sm">—</span>'}</td>`}).join('')}
+  <td><select data-set="master/${esc(m.id)}" data-f="acc" aria-label="Acceptance of ${esc(m.id)}"${ro}>${ACC.map(a=>`<option${a===m.acc?' selected':''}>${a}</option>`).join('')}</select></td><td>${cmCell('master/'+m.id)}</td></tr>`).join('');
+}
+$('#hQ').addEventListener('input',e=>{H.q=e.target.value;renderHandover()});
+[['hCat','cat'],['hAcc','acc'],['hCls','cls']].forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{H[k]=e.target.value;renderHandover()}));
+
+/* ---------- decisions view ---------- */
+let DF='';
+function renderDecisions(){const D=decs();opts($('#dStatus'),DSTAT,'Any status',DF);const L=D.filter(d=>!DF||d.status===DF);
+ $('#dCount').textContent=`${L.length} of ${D.length} decisions`;const ro=S.canWrite===false?' disabled':'';
+ $('#dBody').innerHTML=L.map(d=>{const late=d.target&&d.target<TODAY&&!['Approved','Decided','Closed'].includes(d.status);
+  return `<tr class="click" data-open="decisions/${esc(d.id)}"><td class="id">${esc(d.id)}</td><td><b style="font-weight:600">${esc(d.title)}</b><div class="sm">${esc(d.rec.slice(0,140))}${d.rec.length>140?'…':''}</div></td>
+  <td>${esc(d.approver)}</td><td class="n"${late?' style="color:var(--late);font-weight:600"':''}>${md(d.target)}${late?' late':''}</td>
+  <td><select data-set="decisions/${esc(d.id)}" data-f="status" aria-label="Status of ${esc(d.id)}"${ro}>${DSTAT.map(s=>`<option${s===d.status?' selected':''}>${s}</option>`).join('')}</select></td>
+  <td class="sm">${esc(d.outcome.slice(0,120))}${d.outcome.length>120?'…':''}</td><td>${cmCell('decisions/'+d.id)}</td></tr>`}).join('')}
+$('#dStatus').addEventListener('change',e=>{DF=e.target.value;renderDecisions()});
+
+/* ---------- drawer ---------- */
+const FIELDS={
+ tasks:[['title','Task / deliverable','ta',1],['pic','PIC','sel',0,PICS],['pri','Priority','sel',0,['P1','P2','P3']],['status','Status','sel',0,TSTAT],['type','Type','sel',0,TYPES],
+  ['start','Start','date'],['due','Due','date'],['est','Est. h','num'],['act','Actual h (cumulative)','num'],['ws','Workstream','txt'],['stage','Stage','sel',0,['',...STAGES]],
+  ['mids','Master IDs (comma separated)','mids'],['src','Source task ID','txt'],['next','Next action / blocker','ta',1],['crit','Completion criteria','ta',1],['sop','SOP / reference (link or text)','txt',1],['treat','Estimate treatment','txt'],['notes','Source / notes','ta',1]],
+ master:[['name','Responsibility','ta',1],['cat','Category','txt'],['cls','Class (A–E)','sel',0,['A','B','C','D','E']],['owner','Future owner','txt'],['loc','Location','sel',0,['TYO','HYB','LA','TBD']],
+  ['target','Target','date'],['acc','Acceptance','sel',0,ACC],['sop','SOP link','txt',1],['notes','Notes / decision','ta',1]],
+ decisions:[['title','Decision','ta',1],['approver','Approver','txt'],['target','Target','date'],['status','Status','sel',0,DSTAT],['rec','Recommendation','ta',1],['outcome','Decision / outcome','ta',1]]};
+const getObj=(col,id)=>({tasks:S.tasks,master:S.master,decisions:S.dec}[col]).get(id);
+function field([k,l,ty,w,list],o,ro){const v=o[k];const dis=ro?' disabled':'';let inp;
+ if(ty==='ta')inp=`<textarea name="${k}"${dis}>${esc(v)}</textarea>`;
+ else if(ty==='sel')inp=`<select name="${k}"${dis}>${[...new Set([...(list||[]),v||''])].map(x=>`<option value="${esc(x)}"${x===(v||'')?' selected':''}>${esc(x||'—')}</option>`).join('')}</select>`;
+ else if(ty==='mids')inp=`<input name="${k}" value="${esc((v||[]).join(', '))}"${dis}>`;
+ else inp=`<input name="${k}" type="${ty==='date'?'date':ty==='num'?'number':'text'}"${ty==='num'?' step="0.25" min="0"':''} value="${esc(v??'')}"${ty==='txt'&&k==='ws'?' list="wsl"':''}${dis}>`;
+ return `<label class="${w?'w':''}">${esc(l)}${inp}</label>`}
+function openDrawer(key,isNew){
+ const [col,id]=key.split('/');const o=isNew?{id:'',status:'Not started',pri:'P1',pic:'Pablo',type:'Handover',mids:[],start:TODAY}:getObj(col,id);if(!o)return;
+ S.drawer={key,col,id,isNew};const ro=S.canWrite===false;
+ const ttl=isNew?'New task':col==='tasks'?esc(o.id)+' · '+esc(o.title):col==='master'?'#'+esc(o.id)+' · '+esc(o.name):esc(o.id)+' · '+esc(o.title);
+ let extra='';
+ if(col==='tasks'&&!isNew){const f=focus(o);extra=`<p class="sm"><span class="chip"><i class="dot" style="background:${FCOL[f]}"></i>${f}</span>${o.updatedAt?` · last updated ${esc(fmtDT(o.updatedAt))} by ${esc(name(o.updatedBy))}`:''}</p>`;
+  if(o.sop&&/^https:\/\//.test(o.sop))extra+=`<p><a href="${esc(o.sop)}" target="_blank" rel="noopener">Open SOP / reference</a></p>`}
+ if(col==='master'){const lt=tasks().filter(t=>(t.mids||[]).includes(o.id)).sort((a,b)=>(a.due||'')<(b.due||'')?-1:1);
+  extra=`<div class="linked"><h3>Linked tasks (${lt.length})</h3><ul style="padding-left:18px;margin:0">${lt.map(t=>`<li><a href="#" data-open="tasks/${esc(t.id)}">${esc(t.id)}</a> ${esc(t.stage||'')} · ${esc(t.pic)} · ${esc(t.status)} · due ${md(t.due)}</li>`).join('')||'<li class="sm">No linked tasks yet</li>'}</ul></div>`;
+  if(o.sop&&/^https:\/\//.test(o.sop))extra+=`<p><a href="${esc(o.sop)}" target="_blank" rel="noopener">Open SOP</a></p>`}
+ $('#dIn').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><h2 id="dTitle">${ttl}</h2><button data-close aria-label="Close">Close</button></div>${extra}
+  <form id="dForm" class="form">${isNew?`<label class="w">Task ID (letters, digits, - only)<input name="id" required pattern="[A-Za-z0-9\\-_.]+" placeholder="NEW-01"></label>`:''}${FIELDS[col].map(f=>field(f,o,ro)).join('')}
+  <datalist id="wsl">${[...new Set(tasks().map(t=>t.ws).filter(Boolean))].map(w=>`<option value="${esc(w)}">`).join('')}</datalist></form>
+  <div class="acts">${ro?'<span class="sm">View only: you can read but not edit.</span>':`<button class="pri" id="dSave">${isNew?'Create task':'Save changes'}</button><span class="sm" id="dMsg"></span>`}</div>
+  ${isNew?'':`<h3 style="margin-top:22px">Comments & history</h3><ul class="thread" id="thr"></ul>
+  ${ro?'':`<label class="sm" for="cTxt">Add a comment</label><textarea id="cTxt" placeholder="Progress note, blocker, question…"></textarea><div class="acts"><button id="cPost">Post comment</button></div>`}`}`;
+ $('#drawer').classList.add('open');renderThread();$('#dIn [data-close]').focus();
+}
+function renderThread(){const ul=$('#thr');if(!ul||!S.drawer)return;const th=S.comments.filter(c=>c.on===S.drawer.key).sort((a,b)=>a.at<b.at?-1:1);
+ ul.innerHTML=th.map(c=>c.kind==='comment'?`<li><div class="m">${esc(name(c.by))} · ${esc(fmtDT(c.at))}</div>${esc(c.text)}</li>`:`<li class="chg"><div class="m">${esc(name(c.by))} · ${esc(fmtDT(c.at))}</div>${esc(chgText(c))}</li>`).join('')||'<li class="sm">Nothing yet.</li>'}
+function closeDrawer(){$('#drawer').classList.remove('open');S.drawer=null}
+function readForm(col){const fd=new FormData($('#dForm'));const o={};for(const [k,,ty] of FIELDS[col]){let v=fd.get(k);if(v==null)continue;v=String(v).trim();
+ if(ty==='num')v=v===''?null:+v;else if(ty==='mids')v=v.split(/[,|\s]+/).filter(Boolean);else if(ty==='date')v=v||null;o[k]=v}return o}
+
+/* ---------- writes ---------- */
+async function retry(fn){let d=600;for(let i=0;i<8;i++){try{return await fn()}catch(e){if(!['resource_exhausted','unavailable'].includes(e?.code)||i===7)throw e;await new Promise(r=>setTimeout(r,d+Math.random()*300));d*=1.8}}}
+const nz=v=>v===''||v==null||(Array.isArray(v)&&!v.length)?null:v;const same=(a,b)=>JSON.stringify(nz(a))===JSON.stringify(nz(b));
+async function saveDoc(col,id,patch,isNew){
+ if(!db)throw{code:'unavailable'};const before=isNew?{}:getObj(col,id)||{};const ch={};for(const k in patch)if(!same(patch[k],before[k]))ch[k]=patch[k];
+ if(!isNew&&!Object.keys(ch).length)return false;
+ if(col==='tasks'&&'status' in ch)ch.doneAt=ch.status==='Done'?TODAY:null;
+ const now=new Date().toISOString();ch.updatedAt=now;ch.updatedBy=S.me;
+ if(isNew){const max=Math.max(0,...tasks().map(t=>t.order||0));await retry(()=>db.doc(col+'/'+id).set({...ch,id,order:max+1,createdAt:now,createdBy:S.me}))}
+ else await retry(()=>db.doc(col+'/'+id).update(ch));
+ const changes=Object.keys(patch).filter(k=>k in ch).map(f=>({f,from:isNew?'':Array.isArray(before[f])?before[f].join(', '):(before[f]??''),to:Array.isArray(ch[f])?ch[f].join(', '):(ch[f]??'')}));
+ await retry(()=>db.collection('comments').add({on:col+'/'+id,kind:'change',changes:isNew?[{f:'created',from:'',to:id}]:changes,by:S.me,at:now}));
+ return true}
+function errMsg(e){return e?.code==='invalid_argument'?'You do not have permission to edit this.':e?.code==='quota_exceeded'?'The database is full.':'Could not save. Check your connection and try again.'}
+document.addEventListener('change',async e=>{const s=e.target.closest('select[data-set]');if(!s)return;const [col,id]=s.dataset.set.split('/');
+ try{await saveDoc(col,id,{[s.dataset.f]:s.value});toast(`${id}: ${s.dataset.f==='acc'?'acceptance':'status'} set to ${s.value}`)}catch(err){toast(errMsg(err));render()}});
+document.addEventListener('click',async e=>{
+ const op=e.target.closest('[data-open]');if(op&&!e.target.closest('select')){e.preventDefault();openDrawer(op.dataset.open);return}
+ if(e.target.closest('[data-close]')){closeDrawer();return}
+ const go=e.target.closest('[data-go]');if(go){if(go.dataset.go==='dec'){location.hash='decisions'}else{F.focus=go.dataset.go.slice(6);F.pic='';F.status='';store('tf',F);fillTaskFilters();location.hash='tasks'}return}
+ if(e.target.id==='dSave'){const {col,id,isNew}=S.drawer;const p=readForm(col);let nid=id;
+  if(isNew){nid=String(new FormData($('#dForm')).get('id')||'').trim();if(!/^[A-Za-z0-9_\-.]+$/.test(nid)){$('#dMsg').textContent='Enter an ID using letters, digits and hyphens.';return}
+   if(S.tasks.has(nid)){$('#dMsg').textContent='That ID already exists.';return}if(!p.title){$('#dMsg').textContent='Give the task a name.';return}}
+  e.target.disabled=true;$('#dMsg').textContent='Saving…';
+  try{const did=await saveDoc(col,nid,p,isNew);toast(did?'Saved':'No changes to save');if(isNew)setTimeout(()=>openDrawer('tasks/'+nid),300);else closeDrawer()}catch(err){$('#dMsg').textContent=errMsg(err);e.target.disabled=false}return}
+ if(e.target.id==='cPost'){const t=$('#cTxt').value.trim();if(!t)return;e.target.disabled=true;
+  try{await retry(()=>db.collection('comments').add({on:S.drawer.key,kind:'comment',text:t,by:S.me,at:new Date().toISOString()}));toast('Comment posted');$('#cTxt').value='';renderThread()}catch(err){toast(errMsg(err))}e.target.disabled=false;return}
+ if(e.target.id==='newTask'){openDrawer('tasks/new',true);return}
+ const m=$('#expMenu');if(e.target.closest('#expBtn')){m.classList.toggle('open');$('#expBtn').setAttribute('aria-expanded',m.classList.contains('open'));return}
+ const ex=e.target.closest('[data-exp]');m.classList.remove('open');if(ex){ex.dataset.exp==='xlsx'?exportXlsx():exportPdf()}
+ if(e.target.id==='importBtn')runImport();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrawer();$('#expMenu').classList.remove('open')}});
+
+/* ---------- import (one time) ---------- */
+async function runImport(){
+ const b=$('#importBtn');b.disabled=true;S.importing=true;const msg=$('#importMsg');
+ try{const seed=await (await fetch('seed.json')).json();
+  const jobs=[...seed.tasks.map(t=>['tasks/'+t.id,{...t,doneAt:t.status==='Done'?t.due:null}]),...seed.master.map(m=>['master/'+m.id,m]),...seed.decisions.map(d=>['decisions/'+d.id,d]),['meta/milestones',{items:seed.milestones}],['meta/capacity',seed.capacity]];
+  let i=0,n=0;const work=async()=>{while(i<jobs.length){const [p,d]=jobs[i++];await retry(()=>db.doc(p).set(d));n++;msg.textContent=`Importing… ${n} / ${jobs.length}`}};
+  await Promise.all([work(),work(),work()]);
+  await retry(()=>db.doc('meta/app').set({seeded:true,source:'UMAUMA_Transition_Handover_Tracker_v13.xlsx',at:new Date().toISOString(),by:S.me}));
+  S.importing=false;toast('Import complete');render()}catch(err){S.importing=false;msg.textContent='Import stopped:'+errMsg(err)+' Press Import again to resume.';b.disabled=false}}
+
+/* ---------- export: Excel ---------- */
+function loadScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)})}
+async function save(filename,data){if(!downloads){toast('Downloads are not available in this view.');return}
+ try{await downloads.save({filename,data});toast('Exported '+filename)}catch(e){toast(e?.code==='declined'?'Export cancelled':'Export failed: '+(e?.message||e?.code||''))}}
+async function exportXlsx(){toast('Preparing Excel…');
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){toast('Could not load the Excel library.');return}
+ const st=stats(),sm=stageMap(),X=window.XLSX,wb=X.utils.book_new();
+ const last=key=>{const c=S.comments.filter(c=>c.on===key&&c.kind==='comment').sort((a,b)=>a.at<b.at?1:-1)[0];return c?`${md(isoOf(new Date(c.at)))} ${name(c.by)}: ${c.text}`:''};
+ const sum=[['UMAUMA handover status',''],['As of',TODAY],['Committed tasks',st.committed.length],['Done',st.done.length],['Done %',st.committed.length?st.done.length/st.committed.length:0],
+  ['Est. hours done',st.estDone],['Est. hours committed',st.estAll],['Overdue',st.by.late],['Blocked',st.by.blocked],['Due this week',st.dueWeek.length],['Proposed / on hold',st.by.hold],
+  ['Responsibilities in scope',st.inScope.length],['Accepted',st.acc.length],['Decisions pending',st.pend.length]];
+ const add=(rows,nm,w)=>{const s=Array.isArray(rows[0])?X.utils.aoa_to_sheet(rows):X.utils.json_to_sheet(rows);s['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,s,nm)};
+ add(sum,'Summary',[28,16]);
+ add(tasks().sort((a,b)=>a.order-b.order).map(t=>({'Task ID':t.id,Priority:t.pri,Task:t.title,PIC:t.pic,Start:t.start||'',Due:t.due||'',Status:t.status,Focus:focus(t),'Est. h':t.est??'','Actual h':t.act??'',
+  'Next action / blocker':t.next,Workstream:t.ws,Stage:t.stage,Type:t.type,'Master IDs':(t.mids||[]).join(', '),'Completion criteria':t.crit,'SOP / reference':t.sop,'Source task ID':t.src,'Estimate treatment':t.treat,Notes:t.notes,'Done on':t.doneAt||'','Latest comment':last('tasks/'+t.id)})),'Tasks',[12,6,46,10,11,11,12,12,7,8,46,24,9,14,12,36,20,12,20,30,11,46]);
+ add(masters().map(m=>{const r={ID:m.id,Category:m.cat,Responsibility:m.name,Class:m.cls,'Future owner':m.owner,Location:m.loc,Target:m.target||''};STAGES.forEach(s=>{const x=sm[m.id]?.[s];r[s]=x?`${x.d}/${x.m}`:'—'});
+  return {...r,Acceptance:m.acc,'SOP link':m.sop,Notes:m.notes,'Latest comment':last('master/'+m.id)}}),'Handover',[6,22,40,6,18,8,11,7,7,8,7,7,18,20,46,46]);
+ add(decs().map(d=>({ID:d.id,Decision:d.title,Recommendation:d.rec,Approver:d.approver,Target:d.target||'',Status:d.status,Outcome:d.outcome,'Latest comment':last('decisions/'+d.id)})),'Decisions',[6,34,60,24,11,10,46,46]);
+ add(capRows().map(r=>({PIC:r.pic,Month:MON(r.month)+' '+r.month.slice(0,4),'Gross h':r.gross??'','Safe h':r.safe??'','Baseline confirmed h':r.base??'','Conditional h':r.cond??'','New committed h':r.nw,'Actual logged h':r.act??'','Headroom vs safe':r.head??'',Notes:r.note})),'Capacity',[10,10,8,8,18,13,15,15,15,60]);
+ add([...S.comments].sort((a,b)=>a.at<b.at?-1:1).map(c=>({When:fmtDT(c.at),By:name(c.by),Item:label(c.on),Kind:c.kind,Text:c.kind==='comment'?c.text:chgText(c)})),'Comments',[13,16,40,9,70]);
+ const buf=X.write(wb,{bookType:'xlsx',type:'array'});save(`UMAUMA_Handover_${TODAY}.xlsx`,new Uint8Array(buf))}
+
+/* ---------- export: PDF report ---------- */
+function repBlocks(){const st=stats(),sm=stageMap(),B=[];const T=st.T;
+ const tbl=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+ const chunk=(arr,n)=>{const o=[];for(let i=0;i<arr.length;i+=n)o.push(arr.slice(i,i+n));return o.length?o:[[]]};
+ const c=st.committed.length,d=st.done.length,ni=st.inScope.length,na=st.acc.length;
+ const pc=(a,b)=>b?Math.round(a/b*100):0;
+ const bar=(parts,tot,h=12)=>`<div style="display:flex;gap:2px;height:${h}px;background:#f1f1f1;border-radius:4px;overflow:hidden">${parts.filter(p=>p[1]).map(([col,v])=>`<i style="display:block;background:${col};width:${v/Math.max(tot,1)*100}%"></i>`).join('')}</div>`;
+ const COL={done:'#0a8f1f',active:'#257de0',todo:'#c9c9c9',late:'#dc3c3d',blocked:'#e0a100',hold:'#e6e6e6'};
+ B.push(`<div class="blk" style="padding-top:30px"><h1>UMAUMA handover — status report</h1><div style="color:#555">As of ${TODAY} · generated by ${esc(name(S.me))}</div></div>`);
+ B.push(`<div class="blk"><div class="mint" style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+  <div><b>Committed tasks done</b><div style="font:700 34px 'Space Grotesk';margin:4px 0">${pc(d,c)}% <span style="font-size:14px">${d} / ${c}</span></div>${bar([['#111',d]],c)}<div style="font-size:11px;margin-top:4px">${st.estDone.toFixed(1)} of ${st.estAll.toFixed(1)} est. hours</div></div>
+  <div><b>Responsibilities signed off</b><div style="font:700 34px 'Space Grotesk';margin:4px 0">${pc(na,ni)}% <span style="font-size:14px">${na} / ${ni}</span></div>${bar([['#111',na]],ni)}<div style="font-size:11px;margin-top:4px">${st.inScope.filter(m=>m.acc==='Decision required').length} need a management decision</div></div></div>
+  <div class="kp" style="margin-top:10px"><div><b style="color:#dc3c3d">${st.by.late}</b>Overdue</div><div><b>${st.by.blocked}</b>Blocked</div><div><b>${st.dueWeek.length}</b>Due this week (${md(st.ws)}–${md(st.we)})</div></div></div>`);
+ B.push(`<div class="blk"><h2>All tasks by state</h2>${bar(BK.map(([k])=>[COL[k],st.by[k]]),T.length-st.canceled,16)}<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:11px">${BK.map(([k,l])=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${COL[k]};margin-right:4px"></i>${l} ${st.by[k]}</span>`).join('')}</div></div>`);
+ const ppl=PICS.filter(p=>T.some(t=>t.pic===p));
+ B.push(`<div class="blk"><h2>Workload by person</h2>${tbl(['PIC','Done','In progress','Not started','Overdue','Blocked','Proposed / hold','% done'],ppl.map(p=>{const pt=T.filter(t=>t.pic===p&&bucket(t)!=='canceled');const n={};BK.forEach(([k])=>n[k]=pt.filter(t=>bucket(t)===k).length);
+  return `<tr><td>${esc(p)}</td>${BK.map(([k])=>`<td class="n"${k==='late'&&n[k]?' style="color:#dc3c3d;font-weight:600"':''}>${n[k]}</td>`).join('')}<td class="n">${pc(n.done,pt.length-n.hold)}%</td></tr>`}))}</div>`);
+ const tot={};STAGES.forEach(s=>tot[s]={d:0,m:0});for(const id in sm)for(const s of STAGES)if(sm[id][s]){tot[s].d+=sm[id][s].d;tot[s].m+=sm[id][s].m}
+ const cats=[...new Set(st.M.map(m=>m.cat))];
+ B.push(`<div class="blk" style="display:grid;grid-template-columns:1fr 1.3fr;gap:20px"><div><h2>Handover pipeline</h2>${STAGES.map(s=>`<div style="display:grid;grid-template-columns:60px 1fr 50px;gap:8px;align-items:center;margin:4px 0"><span>${s}</span>${bar([['#111',tot[s].d]],tot[s].m,10)}<span style="text-align:right">${tot[s].d}/${tot[s].m}</span></div>`).join('')}</div>
+  <div><h2>Sign-off by category</h2>${tbl(['Category','Accepted','Not signed','Decision req.','Closed'],cats.map(ct=>{const ms=st.M.filter(m=>m.cat===ct);return `<tr><td>${esc(ct)}</td>${['Accepted','Not signed off','Decision required','Closed / historical'].map(a=>`<td class="n">${ms.filter(m=>m.acc===a).length}</td>`).join('')}</tr>`}))}</div></div>`);
+ const CR=capRows().filter(r=>r.base!=null);if(CR.length)B.push(`<div class="blk"><h2>Monthly capacity (hours)</h2>${tbl(['PIC','Month','Safe','Baseline','Conditional','New','Actual','Headroom'],CR.map(r=>`<tr><td>${esc(r.pic)}</td><td>${MON(r.month)}</td>${[r.safe,r.base,r.cond,r.nw,r.act].map(v=>`<td class="n">${v==null?'—':Math.round(v*100)/100}</td>`).join('')}<td class="n"${r.head<0?' style="color:#dc3c3d;font-weight:600"':''}>${r.head==null?'—':Math.round(r.head*100)/100}</td></tr>`))}</div>`);
+ const late=T.filter(t=>bucket(t)==='late').sort((a,b)=>a.due<b.due?-1:1);
+ chunk(late,16).forEach((ch,i)=>B.push(`<div class="blk">${i?'':`<h2>Overdue tasks (${late.length})</h2>`}${ch.length?tbl(['ID','Task','PIC','Due','Status','Next action'],ch.map(t=>`<tr><td>${esc(t.id)}</td><td>${esc(t.title)}</td><td>${esc(t.pic)}</td><td>${md(t.due)}</td><td style="white-space:nowrap">${esc(t.status)}</td><td>${esc((t.next||'').slice(0,90))}</td></tr>`)):'<p>None</p>'}</div>`));
+ const blk=T.filter(t=>t.status==='Blocked');
+ if(blk.length)chunk(blk,16).forEach((ch,i)=>B.push(`<div class="blk">${i?'':`<h2>Blocked (${blk.length})</h2>`}${tbl(['ID','Task','PIC','Blocker'],ch.map(t=>`<tr><td>${esc(t.id)}</td><td>${esc(t.title)}</td><td>${esc(t.pic)}</td><td>${esc((t.next||'').slice(0,120))}</td></tr>`))}</div>`));
+ chunk(st.dueWeek.sort((a,b)=>a.due<b.due?-1:1),16).forEach((ch,i)=>B.push(`<div class="blk">${i?'':`<h2>Due this week (${st.dueWeek.length})</h2>`}${ch.length?tbl(['ID','Task','PIC','Due','Status'],ch.map(t=>`<tr><td>${esc(t.id)}</td><td>${esc(t.title)}</td><td>${esc(t.pic)}</td><td>${md(t.due)}</td><td>${esc(t.status)}</td></tr>`)):'<p>None</p>'}</div>`));
+ B.push(`<div class="blk"><h2>Pending decisions (${st.pend.length})</h2>${tbl(['ID','Decision','Approver','Target','Status'],st.pend.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.title)}</td><td>${esc(x.approver)}</td><td${x.target&&x.target<TODAY?' style="color:#dc3c3d;font-weight:600"':''}>${md(x.target)}</td><td>${esc(x.status)}</td></tr>`))}</div>`);
+ const wk=addD(TODAY,-7),rc=S.comments.filter(x=>x.kind==='comment'&&x.at>=wk).sort((a,b)=>a.at<b.at?1:-1);
+ chunk(rc,14).forEach((ch,i)=>B.push(`<div class="blk">${i?'':`<h2>Comments in the last 7 days (${rc.length})</h2>`}${ch.length?tbl(['When','By','Item','Comment'],ch.map(x=>`<tr><td style="white-space:nowrap">${esc(fmtDT(x.at))}</td><td>${esc(name(x.by))}</td><td>${esc(label(x.on).slice(0,50))}</td><td>${esc(x.text.slice(0,200))}</td></tr>`)):'<p>No comments this week.</p>'}</div>`));
+ return B}
+async function exportPdf(){toast('Preparing report…');const rep=$('#rep');rep.innerHTML=repBlocks().join('');
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'pt',format:'a4'});const PW=595.28,PH=841.89,top=20,bot=24;let y=top;
+  for(const el of rep.children){const cv=await window.html2canvas(el,{scale:2,backgroundColor:'#ffffff',logging:false});const h=cv.height/cv.width*PW;
+   if(y+h>PH-bot&&y>top){pdf.addPage();y=top}pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,y,PW,h);y+=h}
+  const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text(`UMAUMA handover · ${TODAY} · page ${i} of ${n}`,PW/2,PH-10,{align:'center'})}
+  await save(`UMAUMA_Handover_Report_${TODAY}.pdf`,pdf.output('arraybuffer'))}
+ catch(e){const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>UMAUMA handover report ${TODAY}</title><style>body{font:12px/1.45 Inter,"Hiragino Sans",sans-serif;max-width:794px;margin:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #ddd}.n{text-align:right}.blk{padding:10px 20px}.mint{background:#b8f5d0;border-radius:10px;padding:14px}.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kp div{border:1px solid #ddd;border-radius:8px;padding:8px}.kp b{display:block;font-size:22px}</style></head><body>${rep.innerHTML}</body></html>`;
+  toast('PDF unavailable here; saving the report as a web page instead');await save(`UMAUMA_Handover_Report_${TODAY}.html`,html)}
+ finally{rep.innerHTML=''}}
+
+/* ---------- routing & render ---------- */
+const VIEWS=['overview','tasks','handover','decisions'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
+ VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$$('#nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ S.view=v;render()}
+addEventListener('hashchange',route);
+let rq=0;function render(){cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{TODAY=isoOf(new Date());$('#asof').textContent='as of '+TODAY;banner();
+ if(S.view==='overview')renderOverview();else if(S.view==='tasks')renderTasks();else if(S.view==='handover')renderHandover();else renderDecisions()})}
+function banner(){const b=$('#banner');const ready=['tasks','master','decisions','comments','meta'].every(k=>S.got[k]);
+ if(!db){b.innerHTML=S.noDb?`<div class="notice"><b>Data is not available in this view.</b> Open the tracker inside Claude while signed in to your GDX account.</div>`:'';return}
+ if(S.importing)return;
+ if(ready&&!S.meta.app?.seeded&&(!S.tasks.size||$('#importBtn'))){if(!$('#importBtn'))b.innerHTML=`<div class="notice"><h2>Set up the tracker</h2><p>The database is empty. Import the v13 workbook once: 255 tasks, 59 responsibilities, 16 decisions and the milestone plan. After this the app owns the data.</p>${S.canWrite===false?'<p class="sm">Ask the owner to run the import.</p>':'<button class="pri" id="importBtn">Import v13 data</button> <span class="sm" id="importMsg"></span>'}</div>`;return}
+ b.innerHTML=''}
+function setSync(t){$('#sync').textContent=t}
+
+/* ---------- boot ---------- */
+fillTaskFilters();route();
+(async()=>{
+ const timer=setTimeout(()=>setSync('Still connecting… data may be out of date'),10000);
+ [db,user,downloads]=await Promise.all(['db','user','downloads'].map(n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null)));
+ if(!downloads)$('#expMenu').hidden=true;
+ if(!db){clearTimeout(timer);S.noDb=true;setSync('Offline');render();return}
+ if(user){S.me=await user.id?.().catch(()=>null)||null;S.canWrite=await user.can?.('data.write').catch(()=>null);if(S.canWrite===false)$('#newTask').hidden=true}
+ const resolve=async()=>{if(!user?.profiles)return;const ids=[...new Set([S.me,...S.comments.map(c=>c.by),...tasks().map(t=>t.updatedBy)].filter(id=>id&&!(id in S.names)))];if(!ids.length)return;
+  try{const ps=await user.profiles(ids);let ch=false;for(const id of ids){const n=ps?.[id]?.name||'';if(n){S.names[id]=n;ch=true}}if(ch)render()}catch(e){}};
+ const onErr=e=>{setSync(e?.code==='revoked'?'Access changed':'Connection lost — reload to retry')};
+ const sub=(path,k,fn)=>db.collection(path).onSnapshot(snap=>{S.got[k]=true;fn(snap);if(!snap.metadata.fromCache){clearTimeout(timer);setSync('Live · synced')}
+  if(k==='tasks')fillTaskFilters();render();resolve()},onErr);
+ const toMap=(snap,map)=>{map.clear();snap.docs.forEach(d=>map.set(d.id,{...d.data(),id:d.id}))};
+ sub('tasks','tasks',s=>toMap(s,S.tasks));sub('master','master',s=>toMap(s,S.master));sub('decisions','decisions',s=>toMap(s,S.dec));
+ sub('meta','meta',s=>{S.meta={};s.docs.forEach(d=>S.meta[d.id]=d.data());S.ms=S.meta.milestones?.items||[]});
+ db.collection('comments').orderBy('at','desc').limit(1000).onSnapshot(s=>{S.got.comments=true;S.comments=s.docs.map(d=>({...d.data(),id:d.id}));render();resolve();
+  if(S.drawer&&!S.drawer.isNew)renderThread()},onErr);
+ const dk=await window.claude.use('desktop').catch(()=>null);
+ try{if(dk&&!dk.fs&&await dk.install?.state()==='available'){const b=$('#installBtn');b.hidden=false;b.onclick=async()=>{try{await dk.install.request()}catch(e){toast('Install was not completed')}}}}catch(e){}
+ setInterval(()=>{if(isoOf(new Date())!==TODAY)render()},60000);
+})();
+}
+</script>
+</body>
+</html>
